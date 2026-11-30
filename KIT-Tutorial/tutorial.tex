@@ -1,0 +1,1651 @@
+\documentclass[10pt, aspectratio=169]{beamer}
+%\documentclass[handout, 10pt, aspectratio=169]{beamer}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%
+% Einbinden der Definitionen, die eine Mischung aus Standard-Beamer und KIT-Style erreichen
+%
+\newcommand{\templates}{cel-slides}
+
+% packages to be included
+\input{\templates/packages.tex}
+
+\newboolean{template_2025}
+\booltrue{template_2025}
+
+% to have an (esthetically pleasing??) divider line above the footer
+\newboolean{template_2025_dividerline}
+\booltrue{template_2025_dividerline}
+
+
+\newboolean{EnglishLanguage}
+\setboolean{EnglishLanguage}{True}
+
+\newbool{right_align_logos_on_title}
+\booltrue{right_align_logos_on_title}
+
+% leave some space for the face in case we want to make a recording with ourselves on the slide. Use \booltrue{space_for_face} to allow for the space
+
+\newbool{use_legacy_citations}
+\booltrue{use_legacy_citations}
+
+\newbool{space_for_face}
+\boolfalse{space_for_face}
+
+% typeset subitems in smaller font, default is off
+\newbool{small_subitems}
+\boolfalse{small_subitems}
+
+% hide author names in footer
+\newbool{hide_author_in_footer}
+\boolfalse{hide_author_in_footer}
+
+
+% Logos on title
+
+% show CEL logo on title page
+\newbool{cel_on_title}
+\booltrue{cel_on_title}
+
+% show ERC logo on title page (include if paper contains acknowledgment to ERC funding)
+\newbool{erc_on_title}
+\boolfalse{erc_on_title}
+
+% show DFG logo on title page (include if paper contains acknowledgment to DFG funding)
+\newbool{dfg_on_title}
+\boolfalse{dfg_on_title}
+
+
+% show BMBF logo on title page (include if paper contains acknowledgment to BMBF funding)
+\newbool{bmbf_on_title}
+\boolfalse{bmbf_on_title}
+
+% show BMWi logo on title page (include if paper contains acknowledgment to BMWi funding)
+\newbool{bmwi_on_title}
+\boolfalse{bmwi_on_title}
+
+
+% to have compatibility with the legacy template
+% if you have legacy slides, please remove this, as it uses a redefinition of the footnotesize command. Prefer to have it correctly.
+% If you want to use full flexibility, keep these two lines as they are
+\newbool{use_real_footnotesize}
+\booltrue{use_real_footnotesize}
+
+% get a a table of contents at the beginning of each subsection
+\newbool{overview_at_subsection}
+\booltrue{overview_at_subsection}
+
+% print first table of contents without any shading
+\newbool{first_overview_unshaded}
+\boolfalse{first_overview_unshaded}
+
+
+
+\input{\templates/modifications.tex}
+
+\input{\templates/KITColors.tex}
+
+% marcos used throughout the slides
+\input{\templates/makros_own.tex}
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%
+% Titel und Ähnliches
+%
+\title[QECLean Tutorial]{QECLean}
+\subtitle{Machine-checked quantum error-correcting codes in Lean 4}
+
+%\subtitle{Chapter 2}
+
+\author[Liu]{Hedongliang Liu}
+
+
+\institute{Karlsruhe Institute of Technology (KIT), \\ Communications Engineering Lab (CEL) }
+
+
+
+\newcommand{\includegraphicscheck}[2][]{\tikzifexternalizing{\fbox{externalizing}}{\IfFileExists{#2}{\includegraphics[#1]{#2}}{\fbox{File does not exist} }}}
+
+
+
+\newcommand{\myfn}[1]{\footnote{\scriptsize #1}}
+
+\newcommand{\RV}[1]{\mathsf{#1}}
+\newcommand{\RVb}[1]{\bm{\mathsf{#1}}}
+
+% pgfplots is only loaded by the template: use the current behaviour (silences the compatibility warning)
+\pgfplotsset{compat=1.18}
+
+% TikZ libraries (the template already loads arrows, calc, fit, matrix, positioning, shapes, shadows, trees, ...)
+\usetikzlibrary{backgrounds,patterns,colorbrewer,bending,plotmarks,intersections,
+  decorations.pathreplacing,decorations.text,decorations.markings,overlay-beamer-styles}
+
+% externalize tikz pictures
+\usetikzlibrary{external}
+\tikzexternalize[prefix=./tikz_pictures/,only named]
+
+\makeatletter
+\newcommand*{\overlaynumber}{\number\beamer@slideinframe}
+\tikzset{
+  beamer externalizing/.style={%
+    execute at end picture={%
+      \tikzifexternalizing{%
+        \ifbeamer@anotherslide
+        \pgfexternalstorecommand{\string\global\string\beamer@anotherslidetrue}%
+        \fi
+      }{}%
+    }%
+  },
+  external/optimize=false
+}
+\let\orig@tikzsetnextfilename=\tikzsetnextfilename
+\renewcommand\tikzsetnextfilename[1]{\orig@tikzsetnextfilename{#1-\overlaynumber}}
+\makeatother
+
+\tikzset{every picture/.style={beamer externalizing}}
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%
+% Macros specific to this talk
+%
+
+\usepackage{pifont} % \ding{51} / \ding{55}
+\usepackage{listings} % Lean code listings (previously loaded indirectly by pythonhighlight)
+% wide arrows are squeezed into one character cell so that they do not overlap their neighbours
+\newcommand{\leanarrow}[1]{\resizebox{0.55em}{\height}{\ensuremath{#1}}}
+% ---------- Lean 4 code listings (pdfLaTeX-safe: all Unicode goes through "literate") ----------
+\lstdefinelanguage{lean4}{
+  sensitive=true,
+  alsoletter={\#,.,',?,!},
+  morekeywords=[1]{import,open,namespace,section,end,variable,universe,def,theorem,lemma,example,
+    abbrev,instance,structure,class,inductive,where,deriving,extends,noncomputable,private,protected,
+    partial,mutual,macro,syntax,notation,infix,infixl,infixr,prefix,postfix,attribute,set_option,in,
+    scoped,module,public,meta},
+  morekeywords=[2]{fun,match,with,if,then,else,let,have,show,from,by,do,at,calc,return,for,suffices,obtain,using,generalizing,only},
+  morekeywords=[3]{intro,intros,apply,exact,rw,rewrite,simp,simp_all,dsimp,constructor,cases,rcases,rintro,
+    induction,left,right,exists,use,refine,rfl,trivial,decide,omega,assumption,contradiction,exfalso,unfold,
+    specialize,ext,funext,congr,ring,ring_nf,linarith,nlinarith,norm_num,positivity,field_simp,gcongr,
+    aesop,tauto,exact?,apply?,rw?,simp?,by_contra,by_cases,push_neg,push_cast,norm_cast,subst,symm,
+    calc_step,next,case,all_goals,any_goals,repeat,first,try,induction',cases',grind,fin_cases,interval_cases,bound,fun_prop},
+  morekeywords=[4]{sorry,admit},
+  morekeywords=[5]{\#eval,\#check,\#print,\#reduce,\#help,\#synth,\#exit,\#guard},
+  morekeywords=[6]{Type,Prop,Sort,Nat,Int,Bool,String,List,Array,Fin,Option,Unit,Float,Char,True,False,
+    Finset,Set,Real,Rat,Complex,ZMod,Vector,Matrix,Fintype,DecidableEq,
+    Subgroup,PauliOperator,NQubitPauliOperator,NQubitPauliGroupElement,StabilizerGroup,StabilizerCode},
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+\lstdefinestyle{leanbase}{
+  language=lean4,
+  basicstyle=\ttfamily\footnotesize,
+  columns=fixed, basewidth=0.52em, keepspaces=true,
+  showstringspaces=false, upquote=true,
+  breaklines=false, tabsize=2,
+  extendedchars=true, inputencoding=utf8,
+  keywordstyle=[1]\color{kit-blue100}\bfseries,
+  keywordstyle=[2]\color{kit-blue100},
+  keywordstyle=[3]\color{kit-green100}\bfseries,
+  keywordstyle=[4]\color{kit-red100}\bfseries,
+  keywordstyle=[5]\color{kit-purple100}\bfseries,
+  keywordstyle=[6]\color{kit-brown100},
+  commentstyle=\color{kit-gray70}\itshape,
+  stringstyle=\color{kit-orange100},
+  literate=
+    {→}{{\leanarrow{\rightarrow}}}1 {←}{{\leanarrow{\leftarrow}}}1 {↔}{{\leanarrow{\leftrightarrow}}}1
+    {↦}{{\leanarrow{\mapsto}}}1 {⇒}{{\leanarrow{\Rightarrow}}}1 {⟹}{{\leanarrow{\Rightarrow}}}1
+    {∀}{{\ensuremath{\forall}}}1 {∃}{{\ensuremath{\exists}}}1 {λ}{{\ensuremath{\lambda}}}1
+    {¬}{{\ensuremath{\neg}}}1 {∧}{{\ensuremath{\wedge}}}1 {∨}{{\ensuremath{\vee}}}1
+    {≤}{{\ensuremath{\leq}}}1 {≥}{{\ensuremath{\geq}}}1 {≠}{{\ensuremath{\neq}}}1 {≡}{{\ensuremath{\equiv}}}1
+    {∈}{{\ensuremath{\in}}}1 {∉}{{\ensuremath{\notin}}}1 {⊆}{{\ensuremath{\subseteq}}}1
+    {∩}{{\ensuremath{\cap}}}1 {∪}{{\ensuremath{\cup}}}1 {∅}{{\ensuremath{\emptyset}}}1
+    {×}{{\ensuremath{\times}}}1 {∘}{{\ensuremath{\circ}}}1 {·}{{\ensuremath{\cdot}}}1 {•}{{\ensuremath{\bullet}}}1
+    {∑}{{\ensuremath{\Sigma}}}1 {∏}{{\ensuremath{\Pi}}}1 {√}{{\ensuremath{\surd}}}1 {∞}{{\ensuremath{\infty}}}1
+    {ℕ}{{\ensuremath{\mathbb{N}}}}1 {ℤ}{{\ensuremath{\mathbb{Z}}}}1 {ℚ}{{\ensuremath{\mathbb{Q}}}}1
+    {ℝ}{{\ensuremath{\mathbb{R}}}}1 {ℂ}{{\ensuremath{\mathbb{C}}}}1
+    {⊢}{{{\color{kit-red100}\ensuremath{\vdash}}}}1 {⊥}{{\ensuremath{\bot}}}1 {⊤}{{\ensuremath{\top}}}1
+    {⟨}{{\ensuremath{\langle}}}1 {⟩}{{\ensuremath{\rangle}}}1 {▸}{{\scalebox{0.6}{\ensuremath{\blacktriangleright}}}}1 {^}{{\textasciicircum}}1
+    {‖}{{\ensuremath{\Vert}}}1 {⁻¹}{{\ensuremath{^{-1}}}}1 {²}{{\ensuremath{^2}}}1 {∣}{{\ensuremath{\mid}}}1
+    {α}{{\ensuremath{\alpha}}}1 {β}{{\ensuremath{\beta}}}1 {γ}{{\ensuremath{\gamma}}}1 {δ}{{\ensuremath{\delta}}}1
+    {ε}{{\ensuremath{\varepsilon}}}1 {ι}{{\ensuremath{\iota}}}1 {σ}{{\ensuremath{\sigma}}}1 {π}{{\ensuremath{\pi}}}1
+    {φ}{{\ensuremath{\varphi}}}1 {ψ}{{\ensuremath{\psi}}}1 {θ}{{\ensuremath{\theta}}}1 {μ}{{\ensuremath{\mu}}}1
+    {₀}{{\ensuremath{_0}}}1 {₁}{{\ensuremath{_1}}}1 {₂}{{\ensuremath{_2}}}1 {₃}{{\ensuremath{_3}}}1
+    {ᵢ}{{\ensuremath{_i}}}1 {ⱼ}{{\ensuremath{_j}}}1 {ₙ}{{\ensuremath{_n}}}1
+    {✝}{{\ensuremath{^\dagger}}}1 {✓}{{\textcolor{kit-green100}{\ding{51}}}}1 {✗}{{\textcolor{kit-red100}{\ding{55}}}}1
+    {…}{{\ldots}}1 {↑}{{\ensuremath{\uparrow}}}1 {⊕}{{\ensuremath{\oplus}}}1 {∎}{{\ensuremath{\blacksquare}}}1
+    {ₗ}{{\ensuremath{_l}}}1 {ₛ}{{\ensuremath{_s}}}1 {⟪}{{\ensuremath{\langle\!\langle}}}1 {⟫}{{\ensuremath{\rangle\!\rangle}}}1
+    {⊗}{{\ensuremath{\otimes}}}1 {ℓ}{{\ensuremath{\ell}}}1 {⋯}{{\ensuremath{\cdots}}}1
+}
+% Lean source code (editor pane)
+\lstdefinestyle{lean}{style=leanbase,
+  backgroundcolor=\color{kit-gray!8}, frame=l, framerule=2pt, rulecolor=\color{kit-blue100},
+  framesep=4pt, xleftmargin=8pt, xrightmargin=2pt, aboveskip=4pt, belowskip=4pt}
+% Lean infoview / messages (goal state, #eval output, errors): no keyword colouring
+\lstdefinestyle{leangoal}{style=leanbase, language={},
+  backgroundcolor=\color{kit-green!8}, frame=l, framerule=2pt, rulecolor=\color{kit-green100},
+  framesep=4pt, xleftmargin=8pt, xrightmargin=2pt, aboveskip=4pt, belowskip=4pt}
+\lstdefinestyle{leaninline}{style=leanbase, basicstyle=\ttfamily\small, columns=fullflexible}
+% Usage (frames containing any of these MUST be [fragile]):
+%   \begin{leancode} ... \end{leancode}        Lean source; optional arg takes listings keys, e.g. [basicstyle=\ttfamily\scriptsize]
+%   \begin{leangoal} ... \end{leangoal}        infoview / output
+%   \li|x + 0 = x|                             inline Lean
+\lstnewenvironment{leancode}[1][]{\lstset{style=lean,#1}}{}
+\lstnewenvironment{leangoal}[1][]{\lstset{style=leangoal,#1}}{}
+\newcommand{\li}{\lstinline[style=leaninline]}
+
+% ---------- links and QR codes ----------
+% live.lean-lang.org has Mathlib but not QECLean, so the exercises run in a GitHub Codespace of QECLean
+% (.devcontainer/ installs Lean, fetches the Mathlib cache, builds QECLight and opens Playground.lean).
+\usepackage{qrcode}
+\newcommand{\codespaceurl}{https://codespaces.new/QECLean/QECLean}
+% \qecqr[height]: QR code (also clickable) that starts a Codespace with QECLean
+\newcommand{\qecqr}[1][24mm]{\href{\codespaceurl}{\qrcode[height=#1]{\codespaceurl}}}
+% clickable link texts
+\newcommand{\codespace}{\href{\codespaceurl}{\texttt{codespaces.new/QECLean/QECLean}}}
+\newcommand{\qecrepo}{\href{https://github.com/QECLean/QECLean}{\texttt{github.com/QECLean/QECLean}}}
+
+% ---------- time-path markers ----------
+% \pathtag{60}: frame belongs to the 60-minute path (and to the 90-minute path)
+% \pathtag{90}: frame is added for the 90-minute path
+% frames without a tag are extras (skip when short of time). Put the command anywhere inside the frame.
+\newcommand{\pathtag}[1]{%
+  \begin{textblock*}{12mm}(145.5mm,12.2mm)\raggedleft
+    \ifnum#1=60\relax\colorbox{kit-green100}{\textcolor{white}{\tiny\bfseries\sffamily 60\,min}}%
+    \else\colorbox{kit-blue100}{\textcolor{white}{\tiny\bfseries\sffamily 90\,min}}\fi
+  \end{textblock*}}
+
+% small label above an editor / infoview pane
+\newcommand{\panelabel}[1]{{\scriptsize\sffamily\color{kit-gray70}#1}\par\vspace{-1pt}}
+% the scratch file of the Codespace, where all exercises are typed
+\newcommand{\playground}{\texttt{Playground.lean}}
+% hands-on exercise box:  \begin{yourturn}[2 min] ... \end{yourturn}
+\newenvironment{yourturn}[1][2 min]{\begin{orangeblock}{Your turn \hfill {\small\mdseries #1 $\cdot$ \playground}}}{\end{orangeblock}}
+% question to the audience:  \begin{askaudience} ... \end{askaudience}
+\newenvironment{askaudience}{\begin{blueblock}{Question to you}}{\end{blueblock}}
+
+% ---------- citations and placeholders ----------
+% sources are cited as \footnote[frame]{...} on the slide where they are used; numbering restarts on
+% every slide (compile twice)
+\usepackage{perpage}
+\MakePerPage{footnote}
+% \todo{...}: red [TODO: ...] marker, in text or math (todonotes does not work in beamer)
+\DeclareRobustCommand{\todo}[1]{%
+  \textcolor{red}{\ifmmode\text{[TODO: #1]}\else[TODO: #1]\fi}}
+% \coloneqq and friends
+\usepackage{mathtools}
+
+%%%%%%%%%%%%%%%%%%%%%%%
+% los geht's...
+
+
+% avoid externalization on Overleaf, which uses a different \jobname than the local compilation
+\def\StripPrefix#1>{}
+\def\isOverleaf{\fi
+    \def\overleafJobname{output}% overleaf defaults to 'output' as \jobname
+   \edef\overleafJobname{\expandafter\StripPrefix\meaning\overleafJobname}%
+   \edef\job{\jobname}%
+   \ifx\job\overleafJobname
+}
+ 
+
+\if\isOverleaf%
+   \tikzexternaldisable
+\fi
+
+\inputencoding{utf8}
+\begin{document}
+
+% Setup all things required depending on the EnglishLanguage boolean
+\setuplanguage{}
+
+
+% For German style date and logos: \setboolean{EnglishLanguage}{False} in the preamble above
+
+
+% Titelseite mit Logos, aber ohne Seitennummer
+\begin{frame}[plain]
+
+\maketitle
+
+\end{frame}
+
+% PRESENTER: all exercises run in a GitHub Codespace of QECLean. Without a prebuild, the first start
+% takes the Mathlib cache download plus about 7 min for `lake build QECLight`. Switch on Codespaces
+% prebuilds for `main` before the session (Settings -> Codespaces -> Set up prebuild; see
+% deploy/README.md of QECLean) and switch them off afterwards. Every Lean snippet on these slides was
+% checked against QECLean v0.2.0 (Lean v4.36.0-rc2).
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Part 1: Why verified codes
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Why Verified Codes}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Trusting the Parameters of a Code}
+\pathtag{60}
+\begin{askaudience}
+Hands up: who has used a code from a table of $[[n,k,d]]$ codes without re-deriving its distance~$d$?
+\end{askaudience}
+\vspace{1.5ex}
+\begin{columns}[T]
+\begin{column}{0.30\textwidth}
+\begin{blueblock}{Distance is hard}
+\small
+Computing the minimum distance is NP-hard, already for classical linear codes.\footnote[frame]{A.~Vardy, ``The intractability of computing the minimum distance of a code,'' \textit{IEEE Trans.\ Inf.\ Theory}, vol.~43, no.~6, pp.~1757--1766, 1997.}
+\end{blueblock}
+\end{column}
+\begin{column}{0.30\textwidth}
+\begin{orangeblock}{Tables list bounds}
+\small
+For the bivariate bicycle code $[[360,12,\leq 24]]$, only the upper bound on~$d$ was known.\footnote[frame]{S.~Bravyi, A.~W.~Cross, J.~M.~Gambetta, D.~Maslov, P.~Rall, and T.~J.~Yoder, ``High-threshold and low-overhead fault-tolerant quantum memory,'' \textit{Nature}, vol.~627, pp.~778--782, 2024.}
+\end{orangeblock}
+\end{column}
+\begin{column}{0.30\textwidth}
+\begin{purpleblock}{Families are infinite}
+\small
+``The toric code has $d = L$ for every~$L$'' is a claim about infinitely many codes. No computer search covers it.
+\end{purpleblock}
+\end{column}
+\end{columns}
+
+\vspace{1.5ex}
+\begin{greenblock}{QECLean}
+A Lean~4 library in which $[[n,k,d]]$ is part of a \schlagwort{type}: a term of type \li|Code[[n, k, d]]| carries a kernel-checked proof of all three parameters.
+\end{greenblock}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{QECLean at a Glance}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\begin{greenblock}{A Lean~4 library for stabilizer codes}
+\small
+QECLean\footnote[frame]{S.~Jain, N.~Raveendran, and A.~Albarghouthi, ``Specifying \& verifying quantum error-correcting codes,'' \textit{arXiv preprint} arXiv:2611.21236, 2026.} formalizes, on top of Mathlib:
+\begin{itemize}
+  \item the Pauli group and its binary-symplectic algebra
+  \item stabilizer codes, logical operators, distance
+  \item proof techniques: \li|decide|, homology, concatenation
+\end{itemize}
+\end{greenblock}
+\vspace{0.5ex}
+\begin{redblock}{Axiom policy}
+\small
+No \li|sorry|, no \li|native_decide|, no custom axioms: only Lean's three standard axioms, checked in CI.
+\end{redblock}
+\end{column}
+\begin{column}{0.49\textwidth}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Code} & \textbf{Parameters} \\ \midrule
+Repetition (bit flip) & $[[3,1,1]]$, \ $[[n+2,1,1]]$ \\
+Five-qubit (non-CSS) & $[[5,1,3]]$ \\
+Steane & $[[7,1,3]]$ \\
+Shor (degenerate) & $[[9,1,3]]$ \\
+Concatenated Steane & $[[49,1,9]]$ \\
+Toric, every $L \geq 2$ & $[[2L^2,2,L]]$ \\
+Rotated surface, odd $L \geq 3$ & $[[L^2,1,L]]$ \\
+Color, every $r$ & $[[3r(r+1)+1,1,2r+1]]$ \\
+Gross, BB (other repository) & $[[144,12,12]]$, $[[360,12,24]]$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{1ex}
+{\footnotesize \qecrepo\\ Apache~2.0 license, version~0.2.0\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Get Ready: Open QECLean in a Codespace}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.58\textwidth}
+\begin{yourturn}[5 min]
+\begin{enumerate}
+  \item \schlagwort{Scan or click} the QR code: a GitHub Codespace with QECLean starts (GitHub account needed)
+  \item Wait until the setup has built \texttt{QECLight}
+  \item In \playground, click behind a \li|#check|: watch the \schlagwort{infoview}
+\end{enumerate}
+\end{yourturn}
+\vspace{0.5ex}
+\panelabel{Editor: \playground{} (excerpt)}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+import QECLight
+open Quantum.StabilizerGroup
+#check (FiveQubit_5_1_3.stabilizerCodeWithDistance
+  : Code[[5, 1, 3]])
+\end{leancode}
+\panelabel{Infoview}
+\begin{leangoal}[basicstyle=\ttfamily\scriptsize]
+FiveQubit_5_1_3.stabilizerCodeWithDistance : Code[[5, 1, 3]]
+\end{leangoal}
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\qecqr[24mm]\\[0.5ex]
+{\footnotesize scan or click\\ \codespace}
+
+\vspace{2ex}
+\begin{grayblock}{Good to know}
+\footnotesize
+\begin{itemize}
+  \item \texttt{QECLight}: the library without the bivariate bicycle codes
+  \item Without a prebuild, the first start takes about 10~min
+  \item Local installation: backup slides
+\end{itemize}
+\end{grayblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Part 2: Stabilizer codes in a nutshell
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Stabilizer Codes in a Nutshell}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Pauli Operators: Bit Flips and Phase Flips}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.53\textwidth}
+\[
+X=\begin{pmatrix}0&1\\1&0\end{pmatrix},\;\;
+Z=\begin{pmatrix}1&0\\0&-1\end{pmatrix},\;\;
+Y=\mathrm{i}XZ=\begin{pmatrix}0&-\mathrm{i}\\ \mathrm{i}&0\end{pmatrix}
+\]
+\begin{itemize}
+  \item $X\lvert b\rangle = \lvert b\oplus 1\rangle$: \schlagwort{bit flip}; \ $Z\lvert b\rangle = (-1)^b\lvert b\rangle$: \schlagwort{phase flip}
+  \item $n$-qubit Pauli group: $\mathrm{i}^{c}\,P_0\otimes P_1\otimes\cdots\otimes P_{n-1}$ with $c\in\{0,1,2,3\}$, $P_j\in\{I,X,Y,Z\}$; short: $XZZXI$
+  \item \schlagwort{Weight}: the number of factors $P_j\neq I$
+  \item Two Pauli operators either \schlagwort{commute} or \schlagwort{anticommute}
+\end{itemize}
+\end{column}
+\begin{column}{0.43\textwidth}
+\begin{grayblock}{Binary symplectic representation}
+\small
+Drop the phase and keep two bits per qubit,
+\[
+X\mapsto(1\,|\,0),\quad Z\mapsto(0\,|\,1),\quad Y\mapsto(1\,|\,1),
+\]
+so that $P\mapsto(\bm{x}\,|\,\bm{z})\in\mathbb{F}_2^{2n}$. Then
+\[
+PQ=QP \iff \bm{x}\cdot\bm{z}'+\bm{z}\cdot\bm{x}'=0 .
+\]
+\end{grayblock}
+\vspace{0.5ex}
+{\small Example: $XZZXI$ and $IXZZX$ anticommute on qubits~1 and~3, an even number, so they commute.\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{From Classical to Quantum Codes: A Dictionary}
+\pathtag{60}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{6.8cm}@{}}
+\toprule
+ & \textbf{Classical linear $[n,k,d]$ code} & \textbf{Stabilizer $[[n,k,d]]$ code} \\ \midrule
+Checks & $n-k$ rows of $H\in\mathbb{F}_2^{(n-k)\times n}$ & $n-k$ commuting Pauli generators $g_1,\ldots,g_{n-k}$ \\
+Code & $\ker H$, with $2^k$ codewords & all $\lvert\psi\rangle$ with $s\lvert\psi\rangle=\lvert\psi\rangle$ for every $s\in S=\langle g_1,\ldots,g_{n-k}\rangle$: dimension $2^k$ \\
+Syndrome & $H\bm{e}$ & which $g_i$ anticommute with the error $E$ \\
+Undetected & nonzero codewords & centralizer $C(S)$: commutes with all of $S$ \\
+Harmless & none & elements of $S$, up to phase: \schlagwort{degeneracy} \\
+Distance $d$ & minimum weight of a nonzero codeword & minimum weight of an element of $C(S)$ that is not in $S$ up to phase: a \schlagwort{nontrivial logical operator} \\
+\bottomrule
+\end{tabular}
+
+\vspace{1.5ex}
+\begin{greenblock}{}
+$S$ is an abelian group with $-I\notin S$ and $\lvert S\rvert = 2^{n-k}$: coding theory over $\mathbb{F}_2$, with the symplectic inner product in place of the dot product.
+\end{greenblock}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Running Example: The 3-Qubit Bit-Flip Code}
+\pathtag{60}
+\centering
+\tikzsetnextfilename{qec_s2_bitflip}
+\begin{tikzpicture}[
+	font=\footnotesize,
+	blk/.style={draw=kit-blue100, fill=kit-blue10, thick, rounded corners=2pt, minimum height=7mm, minimum width=14mm},
+	chn/.style={blk, draw=kit-red100, fill=kit-red10},
+	arr/.style={-{Stealth[length=5pt]}, thick},
+	lbl/.style={font=\scriptsize, above}]
+	\node (in) {};
+	\node[blk, right=17mm of in] (enc) {encode};
+	\node[chn, right=25mm of enc] (ch) {channel};
+	\node[blk, right=28mm of ch] (syn) {measure checks};
+	\node[right=11mm of syn] (out) {};
+	\draw[arr] (in) -- node[lbl] {$\alpha\lvert0\rangle+\beta\lvert1\rangle$} (enc);
+	\draw[arr] (enc) -- node[lbl] {$\alpha\lvert000\rangle+\beta\lvert111\rangle$} (ch);
+	\draw[arr] (ch) -- node[lbl] {$\alpha\lvert0\textcolor{kit-red100}{1}0\rangle+\beta\lvert1\textcolor{kit-red100}{0}1\rangle$} (syn);
+	\draw[arr] (syn) -- node[lbl] {$(-1,-1)$} (out);
+	\node[below=1pt of ch, text=kit-red100, font=\scriptsize] {$X$ on qubit~1};
+	\node[below=1pt of syn, font=\scriptsize] {$Z_0Z_1$ and $Z_1Z_2$};
+\end{tikzpicture}
+
+\vspace{2ex}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\begin{itemize}
+  \item Checks $ZZI$ and $IZZ$: the parity checks of the classical repetition code
+  \item $S=\{III,\ ZZI,\ IZZ,\ ZIZ\}$ and $\lvert S\rvert=4=2^{3-1}$: one logical qubit
+  \item Logical operators $\bar X = XXX$ and $\bar Z = ZZZ$
+\end{itemize}
+\end{column}
+\begin{column}{0.44\textwidth}
+\begin{askaudience}
+The classical 3-repetition code has distance~3. Which single-qubit error does the quantum version miss?
+\end{askaudience}
+% ANSWER: a phase flip Z on any qubit. ZII commutes with ZZI and IZZ, so the syndrome is trivial,
+% and ZII = ZZZ * IZZ acts on the code space as the logical Z. So d = 1 (Lean: code_has_distance_one).
+\end{column}
+\end{columns}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Part 3: Pauli operators in Lean
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Pauli Operators in Lean}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Pauli Strings in Lean}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.54\textwidth}
+\panelabel{Editor: replace the contents of \playground{} by this header}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+import QECLight
+open Quantum Quantum.StabilizerGroup
+open Quantum.NQubitPauliGroupElement
+open scoped Pauli
+
+#check σ[XZZXI]
+#check -iσ[XIZ]
+#check P[XZZXI]
+
+example : weight σ[IYYIX] = 3 := by decide
+example : σ[XI] * σ[ZI] = -iσ[YI] := by decide
+\end{leancode}
+\panelabel{Infoview at the three \texttt{\#check} lines}
+\begin{leangoal}[basicstyle=\ttfamily\scriptsize]
+σ[XZZXI] : NQubitPauliGroupElement 5
+-iσ[XIZ] : NQubitPauliGroupElement 3
+P[XZZXI] : NQubitPauliOperator 5
+\end{leangoal}
+\end{column}
+\begin{column}{0.42\textwidth}
+\panelabel{Library (abridged)}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+inductive PauliOperator : Type
+  | I | X | Y | Z
+
+def NQubitPauliOperator (n : ℕ) : Type :=
+  Fin n → PauliOperator
+
+structure NQubitPauliGroupElement (n : ℕ)
+    where
+  phasePower : Fin 4  -- phase i ^ phasePower
+  operators : NQubitPauliOperator n
+\end{leancode}
+\begin{itemize}\small
+  \item \li|σ[…]|: one letter per qubit, qubit~0 first
+  \item \li|iσ|, \li|-σ|, \li|-iσ|: phases $\mathrm{i}$, $-1$, $-\mathrm{i}$
+  \item \li|*| is the group product, phases included: $XZ = -\mathrm{i}Y$
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Commute or Anticommute: The Kernel Decides}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\panelabel{Editor}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+example : σ[XZZXI] * σ[IXZZX]
+        = σ[IXZZX] * σ[XZZXI] := by decide
+
+example : Anticommute σ[XXX] σ[ZII] := by
+  decide
+
+#check @commutes_iff_even_anticommutes
+
+#eval (σ[XI] * σ[ZI]).phasePower
+example : (σ[XI] * σ[ZI]).phasePower = 3 := by decide
+\end{leancode}
+\panelabel{Infoview at \texttt{\#check}}
+\begin{leangoal}[basicstyle=\ttfamily\scriptsize]
+@commutes_iff_even_anticommutes : ∀ {n : ℕ}
+  (p q : NQubitPauliGroupElement n),
+  p * q = q * p ↔ Even (Finset.filter
+    (anticommutesAt p.operators q.operators)
+    Finset.univ).card
+\end{leangoal}
+\panelabel{Infoview at \texttt{\#eval}}
+\begin{leangoal}[basicstyle=\ttfamily\scriptsize]
+error: failed to compile definition, consider marking
+it as 'noncomputable' because it depends on
+'instMul', which is 'noncomputable'
+\end{leangoal}
+\end{column}
+\begin{column}{0.44\textwidth}
+\begin{itemize}
+  \item Statements about \schlagwort{literal} Pauli strings are closed and decidable: \li|decide| evaluates them in the kernel
+  \item \li|Anticommute p q| is defined as \li|p * q = minusOne n * (q * p)|
+  \item \li|*| is \li|noncomputable|, so \li|#eval| fails; the \schlagwort{kernel} still reduces it, and \li|decide| finds the phase $\mathrm{i}^3 = -\mathrm{i}$
+  \item The general facts are theorems, proved once for every~$n$
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Your Turn: Pauli Warm-Up}
+\pathtag{60}
+\begin{yourturn}[4 min]
+Type the starter below the header (an \li|import| must stay in the first line): replace each \li|sorry| by \li|decide|. Where \li|decide| fails, read the message and \schlagwort{fix the statement}.
+\end{yourturn}
+\vspace{1ex}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\panelabel{Starter: \texttt{Exercises/E1\_PauliWarmUp.lean}}
+\begin{leancode}
+-- 1. two checks of the five-qubit code
+example : σ[XZZXI] * σ[XIXZZ]
+        = σ[XIXZZ] * σ[XZZXI] := by sorry
+
+-- 2. which phase: σ, iσ, -σ or -iσ?
+example : σ[XZ] * σ[ZX] = -iσ[YY] := by sorry
+
+-- 3. true or false?
+example : Anticommute σ[XYZ] σ[ZZZ] := by sorry
+\end{leancode}
+\end{column}
+\begin{column}{0.40\textwidth}
+\begin{itemize}
+  \item \li|decide| proves true closed statements and \schlagwort{refuses} false ones
+  \item Count the qubits where the two letters differ and neither is~$I$
+  \item Single qubit: $XZ = -\mathrm{i}Y$ and $ZX = \mathrm{i}Y$
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Solution: Pauli Warm-Up}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\panelabel{Editor}
+\begin{leancode}
+example : σ[XZZXI] * σ[XIXZZ]
+        = σ[XIXZZ] * σ[XZZXI] := by decide
+
+example : σ[XZ] * σ[ZX] = σ[YY] := by decide
+
+-- 3. is false: the two commute
+example : σ[XYZ] * σ[ZZZ]
+        = σ[ZZZ] * σ[XYZ] := by decide
+\end{leancode}
+\vspace{0.5ex}
+\begin{itemize}\small
+  \item 1: they anticommute on qubits 2 and 3: an even number
+  \item 2: $(XZ)\otimes(ZX)=(-\mathrm{i}Y)\otimes(\mathrm{i}Y)=YY$
+  \item 3: qubits 0 and 1: even, so they commute
+\end{itemize}
+\end{column}
+\begin{column}{0.44\textwidth}
+\panelabel{Infoview for the original statement 3}
+\begin{leangoal}[basicstyle=\ttfamily\scriptsize]
+error: Tactic `decide` proved that the proposition
+  σ[XYZ].Anticommute σ[ZZZ]
+is false
+\end{leangoal}
+\end{column}
+\end{columns}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Part 4: Stabilizer codes in Lean
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Stabilizer Codes in Lean}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{The Specification: \texttt{Code[[n, k]]}}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\panelabel{Library (abridged)}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+structure StabilizerGroup (n : ℕ) where
+  toSubgroup : Subgroup (NQubitPauliGroupElement n)
+  is_abelian : ∀ g h, g ∈ toSubgroup →
+    h ∈ toSubgroup → g * h = h * g
+  no_neg_identity : negIdentity n ∉ toSubgroup
+
+structure StabilizerCode (n k : ℕ)
+    extends StabilizerGroup n where
+  hk : k ≤ n
+  card_eq : Nat.card toSubgroup = 2 ^ (n - k)
+
+-- notation: Code[[n, k]] is StabilizerCode n k
+\end{leancode}
+\end{column}
+\begin{column}{0.41\textwidth}
+\begin{itemize}
+  \item A code \schlagwort{is} its stabilizer group: no generators, no logical operators
+  \item $k$ is fixed by $\lvert S\rvert = 2^{n-k}$
+  \item Lean confirms the intended meaning, a code space of dimension $2^k$:
+\end{itemize}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+theorem StabilizerCode.finrank_codespace
+    (C : StabilizerCode n k) :
+    Module.finrank ℂ (codespaceSubmodule
+      C.toStabilizerGroup) = 2 ^ k
+\end{leancode}
+\end{column}
+\end{columns}
+\vspace{1ex}
+\begin{askaudience}
+Why does the definition exclude $-I$ from the group?
+\end{askaudience}
+% ANSWER: a state fixed by -I satisfies -psi = psi, hence psi = 0: the code space would be {0}.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{From Generators to a Code: \texttt{Presentation}}
+\pathtag{60}
+\centering
+\tikzsetnextfilename{qec_s4_types}
+\begin{tikzpicture}[
+    box/.style={draw=#1, line width=0.8pt, rounded corners=1.5mm, fill=#1!8, minimum height=1.05cm,
+                text width=2.65cm, align=center, font=\footnotesize, inner sep=1.2mm},
+    arr/.style={-{Latex[length=2.2mm]}, line width=0.9pt, kit-gray100},
+    lab/.style={font=\scriptsize, text=kit-gray70, midway, above}]
+  \node[box=kit-gray100] (gen) at (0,0) {{\bfseries Generators}\\ $n-k$ Pauli strings\\ and facts by \texttt{decide}};
+  \node[box=kit-blue100, right=8mm of gen] (pres) {{\bfseries\texttt{Presentation n k}}\\ data and proofs};
+  \node[box=kit-green100, right=9mm of pres] (code) {{\bfseries\texttt{Code[[n, k]]}}\\ the specification};
+  \node[box=kit-green100, right=8mm of code, yshift=6.5mm] (dist) {{\bfseries\texttt{Code[[n, k, d]]}}\\ with a distance proof};
+  \node[box=kit-green100, right=8mm of code, yshift=-6.5mm] (log) {{\bfseries\texttt{Code[[n, k]]}$_l$}\\ with a logical basis};
+  \draw[arr] (gen) -- (pres);
+  \draw[arr] (pres) -- node[lab] {\texttt{toCode}} (code);
+  \draw[arr] (code.east) -- (dist.west);
+  \draw[arr] (code.east) -- (log.west);
+\end{tikzpicture}
+
+\vspace{1ex}
+\raggedright
+\panelabel{Library (abridged)}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+structure StabilizerCode.Presentation (n k : ℕ) where
+  hk : k ≤ n
+  generatorsList : List (NQubitPauliGroupElement n)
+  generators_length : generatorsList.length = n - k
+  generators_phaseZero : AllPhaseZero generatorsList
+  generators_independent : rowsLinearIndependent generatorsList
+  generators_commute : ∀ g ∈ generatorsList, ∀ h ∈ generatorsList, g * h = h * g
+\end{leancode}
+{\small \li|P.toCode : Code[[n, k]]| derives $\lvert S\rvert = 2^{n-k}$ from the independent rows of the check matrix, and $-I\notin S$ from the other fields.\par}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{The Bit-Flip Code in Lean}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.58\textwidth}
+\panelabel{\texttt{QEC/Stabilizer/Codes/Repetition/Three.lean} (abridged)}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+def Z1 : NQubitPauliGroupElement 3 := σ[ZZI]
+def Z2 : NQubitPauliGroupElement 3 := σ[IZZ]
+
+def presentation : StabilizerCode.Presentation 3 1 where
+  hk := by decide
+  generatorsList := [Z1, Z2]
+  generators_length := rfl
+  generators_phaseZero := by decide
+  generators_independent := by decide
+  generators_commute := by decide
+
+noncomputable def stabilizerCode : Code[[3, 1]] :=
+  presentation.toCode
+\end{leancode}
+\end{column}
+\begin{column}{0.38\textwidth}
+\begin{itemize}
+  \item \li|generators_independent|: \li|decide| tries all $2^2$ combinations of the rows of the check matrix
+  \item \li|generators_commute|: 4 ordered pairs
+  \item \li|noncomputable|: the generated subgroup cannot be computed, which proofs do not need
+\end{itemize}
+\end{column}
+\end{columns}
+\vspace{1.5ex}
+\begin{greenblock}{The \texttt{decide} route}
+For a code given by a literal list of generators, every side condition is a finite check: \li|by decide| in each field.
+\end{greenblock}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Logical Operators: The Centralizer}
+\pathtag{90}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\panelabel{Library (abridged)}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+noncomputable def centralizer (S : StabilizerGroup n) :
+    Subgroup (NQubitPauliGroupElement n) :=
+  Subgroup.centralizer (S.toSubgroup : Set _)
+
+theorem IsNontrivialLogicalOperator_iff
+    (g : NQubitPauliGroupElement n) (S : StabilizerGroup n) :
+    IsNontrivialLogicalOperator g S ↔
+      g ∈ centralizer S ∧
+      ∀ s ∈ S.toSubgroup, s.operators ≠ g.operators
+\end{leancode}
+\panelabel{Editor}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+open RepetitionCode3 in
+example : σ[XXX] ∈ centralizer
+    stabilizerCode.toStabilizerGroup :=
+  presentation.mem_centralizer_iff.2 (by decide)
+\end{leancode}
+\end{column}
+\begin{column}{0.40\textwidth}
+\begin{itemize}
+  \item \schlagwort{Centralizer}: commutes with every stabilizer, so the syndrome is trivial
+  \item \schlagwort{Nontrivial}: no stabilizer has the same Pauli string, phases ignored
+  \item \li|mem_centralizer_iff|: commuting with each generator suffices, a finite check
+  \item \li|Code[[n, k]]ₗ| adds a basis $\bar X_\ell$, $\bar Z_\ell$ for every logical qubit~$\ell$
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Distance: \texttt{Code[[n, k, d]]}}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\panelabel{Library (abridged)}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+def HasCodeDistance (C : StabilizerCode n k) (d : ℕ) :
+    Prop :=
+  d ≥ 1 ∧
+  (∀ g, IsNontrivialLogicalOperator g C.toStabilizerGroup
+      → 0 < weight g → weight g ≥ d) ∧
+  (∃ g, IsNontrivialLogicalOperator g C.toStabilizerGroup
+      ∧ weight g = d)
+
+structure StabilizerCodeWithDistance (n k d : ℕ)
+    extends StabilizerCode n k where
+  hasDistance : HasCodeDistance toStabilizerCode d
+
+-- notation: Code[[n, k, d]]
+\end{leancode}
+\end{column}
+\begin{column}{0.41\textwidth}
+\panelabel{The bit-flip code (library)}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+theorem code_has_distance_one :
+    HasCodeDistance stabilizerCode 1 :=
+  ⟨le_rfl, fun _ _ hw => hw,
+    minWeightLogical,  -- σ[ZII]
+    minWeightLogical_isNontrivial,
+    minWeightLogical_weight⟩
+
+noncomputable def stabilizerCodeWithDistance :
+    Code[[3, 1, 1]] where
+  toStabilizerCode := stabilizerCode
+  hasDistance := code_has_distance_one
+\end{leancode}
+\end{column}
+\end{columns}
+\vspace{1ex}
+\begin{itemize}
+  \item Lower bound: every nontrivial logical operator has weight at least~$d$; \ attained: one has weight exactly~$d$
+  \item For $d=1$ the bound is free; the witness \li|σ[ZII]| is the phase flip of the running example
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Distance by \texttt{decide}: The Five-Qubit Code}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\panelabel{Editor: the complete $[[5,1,3]]$ code}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+def presentation : StabilizerCode.Presentation 5 1 where
+  hk := by decide
+  generatorsList :=
+    [σ[XZZXI], σ[IXZZX], σ[XIXZZ], σ[ZXIXZ]]
+  generators_length := rfl
+  generators_phaseZero := by decide
+  generators_independent := by decide
+  generators_commute := by decide
+
+noncomputable def stabilizerCode : Code[[5, 1]] :=
+  presentation.toCode
+
+theorem code_has_distance_three :
+    HasCodeDistance stabilizerCode 3 :=
+  presentation.hasCodeDistance_of_decide σ[IYYIX]
+    (by decide +kernel) (by decide +kernel)
+\end{leancode}
+\end{column}
+\begin{column}{0.40\textwidth}
+\small
+\schlagwort{First check} (\li|IsLogicalWitness|): \li|σ[IYYIX]| has weight~3, commutes with every generator and is not a product of generators.
+
+\vspace{1ex}
+\schlagwort{Second check} (\li|NoLogicalBelow|): each of the $15+90$ Pauli strings of weight 1 and~2 anticommutes with a generator or is a stabilizer.
+
+\vspace{1ex}
+Cost: $\sum_{w=1}^{d-1}\binom{n}{w}3^w$ patterns. \li|decide +kernel| lets the kernel evaluate them directly.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Lean Refuses Wrong Parameters}
+\pathtag{90}
+\panelabel{Editor: claim $d = 4$ for the five-qubit code}
+\begin{leancode}
+example : HasCodeDistance FiveQubit_5_1_3.stabilizerCode 4 :=
+  FiveQubit_5_1_3.presentation.hasCodeDistance_of_decide σ[IYYIX]
+    (by decide +kernel) (by decide +kernel)
+\end{leancode}
+\panelabel{Infoview}
+\begin{leangoal}[basicstyle=\ttfamily\scriptsize]
+error: Tactic `decide` proved that the proposition
+  IsLogicalWitness FiveQubit_5_1_3.presentation.generatorsList 4 σ[IYYIX]
+is false
+error: Tactic `decide` proved that the proposition
+  NoLogicalBelow FiveQubit_5_1_3.presentation.generatorsList 4
+is false
+\end{leangoal}
+\begin{itemize}
+  \item The witness check fails: \li|σ[IYYIX]| has weight~3, not~4
+  \item The lower-bound check fails too: \li|σ[IYYIX]| is an undetected logical operator of weight $3 < 4$
+\end{itemize}
+\begin{greenblock}{}
+Whoever makes the claim, a student, a paper or a language model, the kernel checks it in the same way.
+\end{greenblock}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Your Turn: The $[[4,2,2]]$ Code}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.60\textwidth}
+\panelabel{Starter: \texttt{Exercises/E2\_Code422.lean}}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+namespace Code422
+
+def presentation : StabilizerCode.Presentation 4 2 where
+  hk := by decide
+  generatorsList := [σ[XXXX], σ[ZZZZ]]
+  generators_length := sorry
+  generators_phaseZero := sorry
+  generators_independent := sorry
+  generators_commute := sorry
+
+noncomputable def code : Code[[4, 2]] := presentation.toCode
+
+theorem distance_two : HasCodeDistance code 2 :=
+  presentation.hasCodeDistance_of_decide σ[XIII]  -- wrong
+    (by decide +kernel) (by decide +kernel)
+
+end Code422
+\end{leancode}
+\end{column}
+\begin{column}{0.36\textwidth}
+\begin{yourturn}[7 min]
+\begin{enumerate}\small
+  \item Replace each \li|sorry|
+  \item Replace \li|σ[XIII]| by a nontrivial logical operator of weight~2
+  \item Package the result as a term of type \li|Code[[4, 2, 2]]|
+\end{enumerate}
+\end{yourturn}
+\begin{itemize}\small
+  \item Models: the bit-flip and five-qubit slides
+  \item A logical operator commutes with $XXXX$ and $ZZZZ$: which weight-2 strings meet $ZZZZ$ on an even number of qubits?
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Solution: The $[[4,2,2]]$ Code}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.60\textwidth}
+\panelabel{Editor}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+namespace Code422
+
+def presentation : StabilizerCode.Presentation 4 2 where
+  hk := by decide
+  generatorsList := [σ[XXXX], σ[ZZZZ]]
+  generators_length := rfl
+  generators_phaseZero := by decide
+  generators_independent := by decide
+  generators_commute := by decide
+
+noncomputable def code : Code[[4, 2]] := presentation.toCode
+
+theorem distance_two : HasCodeDistance code 2 :=
+  presentation.hasCodeDistance_of_decide σ[XXII]
+    (by decide +kernel) (by decide +kernel)
+
+noncomputable def codeWithDistance : Code[[4, 2, 2]] where
+  toStabilizerCode := code
+  hasDistance := distance_two
+
+end Code422
+\end{leancode}
+\end{column}
+\begin{column}{0.36\textwidth}
+\begin{itemize}\small
+  \item \li|σ[XXII]| meets $ZZZZ$ on two qubits, so it commutes with both checks; it is not in $\{IIII, XXXX, YYYY, ZZZZ\}$ up to phase
+  \item Every weight-1 Pauli anticommutes with $XXXX$ or $ZZZZ$
+  \item Other witnesses include \li|σ[ZZII]|, \li|σ[YYII]| and \li|σ[IXIX]|
+\end{itemize}
+\vspace{1ex}
+{\footnotesize The library version: \texttt{Codes/Small/FourQubit\_4\_2\_2.lean}\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Your Turn: Steane Code via Hamming Code}
+\pathtag{90}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+The Steane code has $X$-checks and $Z$-checks on the rows of the Hamming parity-check matrix
+\[
+H=\begin{pmatrix}
+1&1&1&0&1&0&0\\
+1&1&0&1&0&1&0\\
+1&0&1&1&0&0&1
+\end{pmatrix}.
+\]
+\panelabel{Starter: \texttt{Exercises/E3\_SteaneHamming.lean}}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+open Steane7 in
+example : HasCodeDistance stabilizerCode 3 :=
+  presentation.hasCodeDistance_of_decide σ[XXXIIII]
+    (by decide +kernel) (by decide +kernel)
+\end{leancode}
+\end{column}
+\begin{column}{0.41\textwidth}
+\begin{yourturn}[5 min]
+Replace \li|σ[XXXIIII]| by a logical operator of weight~3. Lean then checks all 210 lighter Pauli strings.
+\end{yourturn}
+\begin{itemize}\small
+  \item $X$ on a set $A$ of qubits commutes with all $Z$-checks iff every row of $H$ meets $A$ evenly
+  \item So: find a codeword $\bm{c}$ with $H\bm{c}=\bm{0}$ and weight~3
+\end{itemize}
+\begin{askaudience}
+\small Why does \li|σ[XXXIIII]| fail?
+\end{askaudience}
+% ANSWER: its support {0, 1, 2} meets the first row {0, 1, 2, 4} in 3 qubits, an odd number,
+% so it anticommutes with the first Z-check: it is detected, not a logical operator.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Solution: Steane Code via Hamming Code}
+\pathtag{90}
+\panelabel{Editor}
+\begin{leancode}
+open Steane7 in
+example : HasCodeDistance stabilizerCode 3 :=
+  presentation.hasCodeDistance_of_decide σ[IIIXIXX]
+    (by decide +kernel) (by decide +kernel)
+\end{leancode}
+\vspace{1ex}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+  \item Each of the seven weight-3 codewords of the Hamming code works, for instance \li|σ[XXIIIIX]|, \li|σ[IXXXIII]|, \li|σ[IIIXIXX]|
+  \item $Z$ on the same qubits works as well
+  \item A weight-3 codeword is not a sum of rows of~$H$ (those have weight 0 or~4), so it is no stabilizer
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{greenblock}{The library proves it differently}
+\small
+\li|hasCodeDistance_three_of_columns|: the seven columns of $H$ are nonzero and pairwise distinct. The argument covers the whole quantum Hamming family, where \li|decide| cannot be used.
+\end{greenblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Part 5: Code families and trust
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Code Families and Trust}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Beyond \texttt{decide}: Code Families}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.36\textwidth}
+\centering
+\tikzsetnextfilename{qec_s5_toric}
+\begin{tikzpicture}[x=10mm, y=10mm,
+    edge/.style={kit-gray40, line width=0.7pt},
+    wrap/.style={kit-gray40, line width=0.7pt, dashed},
+    zch/.style={kit-blue100, line width=2.2pt},
+    xch/.style={kit-red100, line width=2.2pt},
+    lgc/.style={kit-green100, line width=2.2pt},
+    vtx/.style={circle, fill=kit-gray70, inner sep=0.9pt}]
+  % L = 4; the dashed stubs leave the patch and re-enter on the opposite side
+  \foreach \x in {0,...,3} {
+    \foreach \y in {0,...,3} {
+      \ifnum\x<3 \draw[edge] (\x,\y) -- (\x+1,\y); \else \draw[wrap] (\x,\y) -- (\x+0.6,\y); \fi
+      \ifnum\y<3 \draw[edge] (\x,\y) -- (\x,\y+1); \else \draw[wrap] (\x,\y) -- (\x,\y+0.6); \fi
+    }
+  }
+  % logical X-loop: X on the horizontal edges of the bottom row, weight L
+  \draw[lgc] (0,0) -- (3,0);
+  \draw[lgc, dashed] (3,0) -- (3.6,0);
+  % Z-check: Z on the four edges at a vertex
+  \draw[zch] (0,2) -- (2,2);
+  \draw[zch] (1,1) -- (1,3);
+  % X-check: X on the four edges around a face
+  \draw[xch] (2,1) rectangle (3,2);
+  \foreach \x in {0,...,3} \foreach \y in {0,...,3} \node[vtx] at (\x,\y) {};
+\end{tikzpicture}
+
+\vspace{0.5ex}
+{\scriptsize
+\textcolor{kit-blue100}{\rule[0.4ex]{4mm}{1.5pt}} $Z$-check at a vertex\\
+\textcolor{kit-red100}{\rule[0.4ex]{4mm}{1.5pt}} $X$-check on a face\\
+\textcolor{kit-green100}{\rule[0.4ex]{4mm}{1.5pt}} logical $X$-loop, weight $L$\par}
+\end{column}
+\begin{column}{0.60\textwidth}
+\panelabel{Editor}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+#check @ToricCodeN.toricStabilizerCodeWithDistance
+\end{leancode}
+\panelabel{Infoview}
+\begin{leangoal}[basicstyle=\ttfamily\scriptsize]
+ToricCodeN.toricStabilizerCodeWithDistance :
+  (L : ℕ) → [Fact (2 ≤ L)] → Code[[2 * L * L, 2, L]]
+\end{leangoal}
+\begin{itemize}\small
+  \item One theorem for \schlagwort{every} $L \geq 2$: nothing for \li|decide| to enumerate
+  \item Qubits on edges, checks on vertices and faces: a chain complex $C_2\to C_1\to C_0$ over $\mathbb{F}_2$ (\li|HomologicalCode|)
+  \item A nontrivial logical operator contains a cycle that is not a boundary: it wraps around the torus, so its weight is at least~$L$
+  \item The same framework gives the rotated surface and the color codes
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Concatenation: The $[[49,1,9]]$ Code}
+\pathtag{90}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\panelabel{\texttt{QEC/Stabilizer/Codes/Concat/SteaneSteane.lean} (abridged)}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+theorem code_has_distance_nine :
+    HasCodeDistance stabilizerCode 9 :=
+  concatData.concat_hasCodeDistance_of_minWeight
+    Steane7.code_has_distance_three
+    Steane7.code_has_distance_three
+    ... -- facts about the weight-3 logical
+
+noncomputable def stabilizerCodeWithDistance :
+    Code[[49, 1, 9]] where
+  toStabilizerCode := stabilizerCode
+  hasDistance := code_has_distance_nine
+\end{leancode}
+\vspace{0.5ex}
+\begin{itemize}\small
+  \item General theorem (CSS codes): inner $[[n_1,1,d_1]]$ and outer $[[n_2,k_2,d_2]]$ give $[[n_1n_2,k_2,\geq d_1d_2]]$
+  \item Nothing is checked on 49 qubits
+\end{itemize}
+\end{column}
+\begin{column}{0.41\textwidth}
+\panelabel{Patterns that \texttt{decide} would test}
+\small
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Code} & $\sum_{w=1}^{d-1}\binom{n}{w}3^w$ \\ \midrule
+$[[5,1,3]]$ & $105$ \\
+$[[7,1,3]]$ & $210$ \\
+$[[9,1,3]]$ & $351$ \\
+toric, $L=4$: $[[32,2,4]]$ & $1.4\cdot 10^{5}$ \\
+$[[49,1,9]]$ & $3.2\cdot 10^{12}$ \\
+gross: $[[144,12,12]]$ & $1.7\cdot 10^{21}$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{1ex}
+{\footnotesize Exhaustive checks stop at small codes; families and large codes need mathematics or certificates.\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Trust: What Exactly Has Been Proved}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\panelabel{Editor}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+#print axioms FiveQubit_5_1_3.code_has_distance_three
+#print axioms ToricCodeN.toricCodeN_distance_eq_L
+\end{leancode}
+\panelabel{Infoview}
+\begin{leangoal}[basicstyle=\ttfamily\scriptsize]
+'Quantum.StabilizerGroup.FiveQubit_5_1_3.code_has_distance_three'
+  depends on axioms: [propext, Classical.choice, Quot.sound]
+'Quantum.StabilizerGroup.ToricCodeN.toricCodeN_distance_eq_L'
+  depends on axioms: [propext, Classical.choice, Quot.sound]
+\end{leangoal}
+\begin{itemize}\small
+  \item No \li|sorry|, no \li|native_decide|: the kernel has checked every step
+  \item CI runs \texttt{scripts/AxiomCheck.lean} on every declaration of the library
+\end{itemize}
+\end{column}
+\begin{column}{0.40\textwidth}
+\begin{redblock}{But read the statement}
+\small
+A wrong definition yields a correct proof of the wrong theorem. Read \li|HasCodeDistance|, \li|IsNontrivialLogicalOperator| and \li|weight| once: then every \li|Code[[n, k, d]]| means what it says.
+\end{redblock}
+\vspace{1ex}
+\begin{askaudience}
+\small
+\emph{Nontrivial} demands \li|s.operators ≠ g.operators| for all \li|s ∈ S|, not only \li|g ∉ S|. What would go wrong with \li|g ∉ S|?
+\end{askaudience}
+% ANSWER: phases. For a stabilizer s, the element -s is not in S (because -I is not in S), it commutes
+% with all of S, but on the code space it acts as the global phase -1, not as a logical error. With
+% "g not in S" alone, -s would count as a nontrivial logical operator of weight wt(s), and the
+% "distance" could never exceed the smallest stabilizer weight (e.g. 2 for the bit-flip code ZZI).
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Large Codes: The Gross Code and Its Relatives}
+\begin{columns}[T]
+\begin{column}{0.50\textwidth}
+\begin{itemize}
+  \item Bivariate bicycle codes: the gross code $[[144,12,12]]$ and $[[360,12,24]]$\footnote[frame]{S.~Bravyi, A.~W.~Cross, J.~M.~Gambetta, D.~Maslov, P.~Rall, and T.~J.~Yoder, ``High-threshold and low-overhead fault-tolerant quantum memory,'' \textit{Nature}, vol.~627, pp.~778--782, 2024.}
+  \item The general theory is in QECLean: chain complexes, covers, doubling
+  \item The distance proofs live in the separate repository \texttt{bb-distance-lean}, which uses QECLean as a library
+  \item First proof that $[[360,12,24]]$ has distance exactly~24
+\end{itemize}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{greenblock}{Kernel-checked certificates}
+\small
+An untrusted program finds a certificate; Lean checks it with \li|decide +kernel| on packed tables of natural numbers. The gross-code proof needs no \li|native_decide|.
+\end{greenblock}
+\vspace{1ex}
+\begin{redblock}{Not in the Codespace}
+\small
+The concrete distance proofs of these codes are heavy: they live in \texttt{bb-distance-lean}, not in \texttt{QECLight}.
+\end{redblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Part 6: Wrap-up
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Wrap-Up}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{What We Covered}
+\pathtag{60}
+\centering
+\tikzsetnextfilename{qec_s6_recap}
+\begin{tikzpicture}[
+    st/.style={draw=#1, line width=0.8pt, rounded corners=1.5mm, fill=#1!8, text width=2.3cm,
+               minimum height=2.6cm, align=center, font=\footnotesize, inner sep=1.5mm},
+    arr/.style={-{Latex[length=2.2mm]}, line width=0.9pt, kit-gray100}]
+  \node[st=kit-blue100] (a) at (0,0) {{\small\bfseries Paulis}\\[0.6ex]
+      \texttt{$\sigma$[XZZXI]}\\ \texttt{*}, \texttt{Anticommute}\\[0.6ex] \emph{decided by the kernel}};
+  \node[st=kit-blue100, right=5mm of a] (b) {{\small\bfseries Specification}\\[0.6ex]
+      \texttt{Code[[n, k]]}\\ $\lvert S\rvert = 2^{n-k}$\\[0.6ex] \emph{code space of dimension $2^k$}};
+  \node[st=kit-blue100, right=5mm of b] (c) {{\small\bfseries Presentation}\\[0.6ex]
+      generators\\ fields \texttt{by decide}\\[0.6ex] \texttt{toCode}};
+  \node[st=kit-blue100, right=5mm of c] (d) {{\small\bfseries Distance}\\[0.6ex]
+      \texttt{Code[[n, k, d]]}\\ witness and\\ lower bound\\[0.6ex] \emph{one line for small codes}};
+  \node[st=kit-green100, right=5mm of d] (e) {{\small\bfseries Families}\\[0.6ex]
+      toric, surface, color\\ concatenation\\[0.6ex] \texttt{\#print axioms}};
+  \foreach \u/\v in {a/b,b/c,c/d,d/e} \draw[arr] (\u) -- (\v);
+  \draw[decorate, decoration={brace, mirror, amplitude=4pt}, kit-blue100, line width=0.7pt]
+      ([yshift=-2mm]a.south west) -- ([yshift=-2mm]d.south east)
+      node[midway, below=5pt, font=\footnotesize, text=kit-blue100] {small codes: finite checks};
+  \draw[decorate, decoration={brace, mirror, amplitude=4pt}, kit-green100, line width=0.7pt]
+      ([yshift=-2mm]e.south west) -- ([yshift=-2mm]e.south east)
+      node[midway, below=5pt, font=\footnotesize, text=kit-green100] {mathematics};
+\end{tikzpicture}
+
+\vspace{2ex}
+\begin{greenblock}{Take-home message}
+A term of type \li|Code[[n, k, d]]| is a certificate checked by the kernel. Your job shifts from checking proofs to \schlagwort{checking definitions and statements}.
+\end{greenblock}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Honest Remarks: Costs and Pitfalls}
+\pathtag{90}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{redblock}{What is hard}
+\begin{itemize}
+  \item \li|decide| grows as $\sum_{w=1}^{d-1}\binom{n}{w}3^w$: fine up to about ten qubits and $d \leq 3$
+  \item Families and large codes need real mathematics or certificates
+  \item \li|*| is \li|noncomputable|: no \li|#eval| on Pauli products
+  \item Contributions follow the module system and the conventions of \texttt{CLAUDE.md}
+\end{itemize}
+\end{redblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{greenblock}{What helps}
+\begin{itemize}
+  \item Start from \texttt{Codes/\_TEMPLATE.lean} and a similar code in \texttt{Codes/Small/}
+  \item Finite facts: \li|decide|, or \li|decide +kernel| for heavier ones
+  \item Before you trust a result: \li|#print axioms|
+  \item The blueprint shows how the definitions and theorems depend on each other
+\end{itemize}
+\end{greenblock}
+\end{column}
+\end{columns}
+\vspace{1ex}
+\begin{askaudience}
+Which hypothesis of the distance definition would you check first in a new code file?
+\end{askaudience}
+% ANSWER: the nontriviality condition (IsNontrivialLogicalOperator: centralizer AND no stabilizer with
+% the same operator part), and that weight counts non-identity qubits; then that the generator list is
+% the one from the paper (a typo gives a valid proof about a different code).
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Resources and Next Steps}
+\pathtag{60}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\vspace{1.2ex}
+\textbf{QECLean on GitHub}\ {\footnotesize\color{kit-gray70}code, README, code template}\\
+  {\small\qecrepo}\par\vspace{1.1ex}
+\textbf{The paper}\ {\footnotesize\color{kit-gray70}design and proof techniques}\\
+  {\small\href{https://arxiv.org/abs/2611.21236}{\texttt{arxiv.org/abs/2611.21236}}}\par\vspace{1.1ex}
+\textbf{Blueprint}\ {\footnotesize\color{kit-gray70}the library as a dependency graph}\\
+  {\small\href{https://qeclean.github.io/QECLean/}{\texttt{qeclean.github.io/QECLean}}}\par\vspace{1.1ex}
+\textbf{Codespace}\ {\footnotesize\color{kit-gray70}QECLean without installing anything}\\
+  {\small\codespace}\par\vspace{1.1ex}
+\textbf{Lean Zulip}\ {\footnotesize\color{kit-gray70}ask; beginners are welcome}\\
+  {\small\href{https://leanprover.zulipchat.com/}{\texttt{leanprover.zulipchat.com}}}\par\vspace{1.1ex}
+\end{column}
+\begin{column}{0.40\textwidth}
+\begin{greenblock}{Next steps}
+\begin{enumerate}
+  \item \textbf{Today:} finish the $[[4,2,2]]$ and Steane exercises
+  \item \textbf{This week:} formalize a small code from your own work, starting from the template
+  \item \textbf{Later:} contribute it to QECLean as a pull request
+\end{enumerate}
+\end{greenblock}
+\vspace{1ex}
+\begin{askaudience}
+Which code from your own work will you formalize first?
+\end{askaudience}
+\end{column}
+\end{columns}
+\vspace{1ex}
+{\small All exercises with solutions: \texttt{KIT-Tutorial/lean/Exercises/} (ask the presenter for the link).\par}
+\end{frame}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% BACKUP
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% remember the last frame number of the main part, so that the footer total does not count the backup
+\newcounter{mainlastframe}\setcounter{mainlastframe}{\value{framenumber}}
+\appendix
+% no automatic overview slides in the backup
+\AtBeginSection[]{}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Part 7: Backup: reference
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Backup: Reference}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Cheat Sheet: The QECLean Vocabulary}
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.9cm}>{\raggedright\arraybackslash}p{5.1cm}>{\raggedright\arraybackslash}p{4.2cm}@{}}
+  \toprule
+  \textbf{Lean} & \textbf{Meaning} & \textbf{File (under \texttt{QEC/Stabilizer/})} \\ \midrule
+  \li|NQubitPauliGroupElement n| & $\mathrm{i}^c P_0\otimes\cdots\otimes P_{n-1}$ & \texttt{Foundations/PauliGroup} \\
+  \li|σ[XZZXI]|, \ \li|P[XZZXI]| & literal element, Pauli string & \texttt{Foundations/PauliGroup} \\
+  \li|weight|, \ \li|support| & number, set of qubits with $P_j \neq I$ & \texttt{Foundations/PauliGroup} \\
+  \li|Anticommute p q| & $pq = -qp$ & \texttt{Foundations/PauliGroup} \\
+  \li|StabilizerGroup n| & abelian subgroup, $-I \notin S$ & \texttt{Framework/Core/Stabilizer} \\
+  \li|Code[[n, k]]| & \li|StabilizerCode n k|: $\lvert S\rvert = 2^{n-k}$ & \texttt{Framework/Core/Stabilizer} \\
+  \li|StabilizerCode.Presentation n k| & generator list with its facts & \texttt{Framework/Symplectic} \\
+  \li|centralizer S| & elements commuting with $S$ & \texttt{Framework/Core/Stabilizer} \\
+  \li|IsNontrivialLogicalOperator g S| & in $C(S)$, not in $S$ up to phase & \texttt{Framework/Core/Logical} \\
+  \li|HasCodeDistance C d| & the distance of \li|C| is \li|d| & \texttt{Framework/Core/Logical} \\
+  \li|Code[[n, k, d]]|, \ \li|Code[[n, k]]ₗ| & with distance, with logical basis & \texttt{Framework/Core} \\
+  \li|HomologicalCode| & chain complex $C_2\to C_1\to C_0$ over $\mathbb{F}_2$ & \texttt{Framework/Homological} \\
+  \bottomrule
+\end{tabular}
+
+\vspace{0.8ex}
+{\scriptsize Namespaces: \li|Quantum| (Pauli operators), \li|Quantum.StabilizerGroup| (codes, notation \li|Code[[…]]|). The notation \li|σ[…]| needs \li|open scoped Pauli|.\par}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Cheat Sheet: Proving Facts About Codes}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{10.1cm}@{}}
+  \toprule
+  \textbf{Goal} & \textbf{Tool} \\ \midrule
+  equality or (anti)commutation of literal Paulis & \li|decide| \\
+  fields of a literal \li|Presentation| & \li|rfl| (length), \li|by decide| (all others) \\
+  \li|g ∈ centralizer| of a presented code & \li|presentation.mem_centralizer_iff.2 (by decide)| \\
+  \li|g| is a nontrivial logical operator & \li|isNontrivialLogicalOperator_of_anticommute_centralizer| with a partner \\
+  distance of a literal code & \li|presentation.hasCodeDistance_of_decide g|\newline \li|  (by decide +kernel) (by decide +kernel)| \\
+  distance 3 of a CSS code & \li|hasCodeDistance_three_of_columns|: distinct nonzero columns \\
+  distance in general & \li|hasCodeDistance_of|, \ \li|hasCodeDistance_of_isLeast| \\
+  distance of a chain-complex code & \li|HomologicalCode.chainWeight_lower_bound_transfers| \\
+  independence of many rows & a rank certificate: \texttt{scripts/RankCertificateGen.lean} \\
+  is the result trustworthy & \li|#print axioms| \\
+  \bottomrule
+\end{tabular}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Formalizing a New Code: The Template}
+\begin{columns}[T]
+\begin{column}{0.50\textwidth}
+\panelabel{\texttt{QEC/Stabilizer/Codes/Small/MyCode.lean}}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+module
+
+public import Mathlib.Tactic
+-- ... and the other public imports of _TEMPLATE.lean
+
+/-! # The code `[[n, k, d]]` ... -/
+
+@[expose] public section
+
+namespace Quantum
+namespace StabilizerGroup
+namespace MyCode
+
+open NQubitPauliGroupElement
+open scoped Pauli
+
+-- Generators, presentation, stabilizerCode,
+-- code_has_distance_..., stabilizerCodeWithDistance
+\end{leancode}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{enumerate}\small
+  \item \texttt{MyCode.lean}: generators, \li|presentation|, \li|stabilizerCode|, distance, \li|stabilizerCodeWithDistance|
+  \item \texttt{MyCodeLogicals.lean}: logical operators, \li|stabilizerCodeWithLogicals|
+  \item Add both files to the umbrella \texttt{Codes/Small.lean}
+  \item Check: \texttt{lake build}, \texttt{lake build QECLight}, \texttt{lake env lean scripts/AxiomCheck.lean}
+\end{enumerate}
+\vspace{0.5ex}
+{\footnotesize Library files are Lean \emph{modules} (\li|module|, \li|public import|, \li|@[expose] public section|). A plain scratch file such as \playground{} uses \li|import QECLight| instead.\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Logical Gates on the Steane Code}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\panelabel{\texttt{QEC/Stabilizer/Codes/Small/Steane7TransversalGates.lean} (abridged)}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+noncomputable def transversalH : NQubitGate 7 :=
+  uniformTransversalGate 7 H
+
+theorem transversalH_isLogicalGate :
+    IsLogicalGate transversalH
+      stabilizerCode.toStabilizerGroup
+
+theorem transversalH_isLogicalHadamard :
+    LogicalQubitOps.IsLogicalHadamard
+      (stabilizerCodeWithLogicals.logicalOps 0)
+      transversalH
+\end{leancode}
+\end{column}
+\begin{column}{0.40\textwidth}
+\begin{itemize}\small
+  \item $H^{\otimes 7}$ maps the code space to itself: it exchanges the $X$-check and the $Z$-check of every Hamming row
+  \item It conjugates $\bar X = X^{\otimes 7}$ to $\bar Z = Z^{\otimes 7}$ and back: a \schlagwort{logical Hadamard}
+  \item The same file proves that $(S^\dagger)^{\otimes 7}$ acts as the logical phase gate~$S$
+  \item Gates are $2^n\times 2^n$ unitary matrices: the proofs reason about matrices, not only about Pauli strings
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Seeing Pauli Strings: Infoview Widgets}
+\begin{columns}[T]
+\begin{column}{0.50\textwidth}
+\panelabel{Editor (library \texttt{QECWidgets}, see \texttt{QECWidgets/Demo.lean})}
+\begin{leancode}[basicstyle=\ttfamily\scriptsize]
+import QECWidgets
+open Quantum Quantum.StabilizerGroup
+
+#pauli_strip Steane7.X1
+#pauli_strip (NQubitPauliGroupElement.Anticommute
+  Steane7.logicalX Steane7.logicalZ)
+#check_matrix Steane7.generatorsList
+\end{leancode}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{itemize}\small
+  \item \li|#pauli_strip|: coloured strip per qubit, phase, weight; for a commutation statement, the anticommuting qubits and the parity
+  \item \li|#check_matrix|: the $(X\,|\,Z)$ check matrix and its commutation matrix
+  \item \li|#toric_chain|: a chain drawn on the $L\times L$ torus
+  \item Display only: the widgets prove nothing, the kernel still checks every proof
+\end{itemize}
+\vspace{0.5ex}
+{\footnotesize \texttt{QECWidgets} is a separate target: \texttt{lake build QECWidgets}.\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Installing QECLean on Your Own Machine}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\panelabel{Terminal}
+\begin{leangoal}
+git clone https://github.com/QECLean/QECLean
+cd QECLean
+lake exe cache get        # prebuilt Mathlib
+lake build QECLight       # about 7 min
+code .                    # open the folder
+\end{leangoal}
+\vspace{0.5ex}
+\begin{itemize}\small
+  \item Prerequisites: VS Code with the Lean~4 extension (installs \texttt{elan}); see the backup of the Lean tutorial
+  \item The toolchain version is pinned in \texttt{lean-toolchain}
+\end{itemize}
+\end{column}
+\begin{column}{0.40\textwidth}
+\begin{redblock}{Memory}
+\small
+\texttt{lake build QECLight} peaks at about 6\,GB. On a 16\,GB machine, limit the parallelism: \texttt{LEAN\_NUM\_THREADS=2 lake build QECLight}. A full \texttt{lake build} needs more memory; the CI adds 12\,GB of swap.
+\end{redblock}
+\vspace{1ex}
+\begin{grayblock}{Your own project}
+\small
+Add QECLean to the \texttt{lakefile} of your project as a \texttt{require} next to Mathlib.
+\end{grayblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Reading Error Messages}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+{\footnotesize\schlagwort{Notation not open}: add \li|open scoped Pauli|}
+\begin{leangoal}[basicstyle=\ttfamily\scriptsize]
+#check σ[XZZXI]
+error: Unknown identifier `σ`
+error: Unknown identifier `XZZXI`
+\end{leangoal}
+\vspace{0.5ex}
+{\footnotesize\schlagwort{A false statement}: \li|decide| evaluated it}
+\begin{leangoal}[basicstyle=\ttfamily\scriptsize]
+error: Tactic `decide` proved that the proposition
+  σ[XZ] * σ[ZX] = -iσ[YY]
+is false
+\end{leangoal}
+\end{column}
+\begin{column}{0.48\textwidth}
+{\footnotesize\schlagwort{Plain \texttt{decide} on a larger code} (here Steane): use \li|decide +kernel|}
+\begin{leangoal}[basicstyle=\ttfamily\scriptsize]
+error: maximum recursion depth has been reached
+use `set_option maxRecDepth <num>` to increase limit
+use `set_option diagnostics true` to get diagnostic
+information
+\end{leangoal}
+\vspace{0.5ex}
+{\footnotesize\schlagwort{\texttt{\#eval} through the product \texttt{*}}: use \li|decide| instead}
+\begin{leangoal}[basicstyle=\ttfamily\scriptsize]
+error: failed to compile definition, consider marking
+it as 'noncomputable' because it depends on
+'instMul', which is 'noncomputable'
+\end{leangoal}
+\end{column}
+\end{columns}
+\end{frame}
+
+
+% footer total = number of main-part frames
+\setcounter{framenumber}{\value{mainlastframe}}
+\end{document}

@@ -33,3 +33,17 @@ project_aristotle
 # checkdecls`, which LeanArchitect makes unnecessary -- node names come from
 # Lean by construction rather than from hand-written \lean{} commands).
 /blueprint/lean_decls
+
+# latex compilation artifacts
+*.aux
+*.log
+*.nav
+*.out
+*.synctex.gz
+*.snm
+*.toc
+*.vrb
+*.fdb_latexmk
+*.fls
+*.bbl
+*.blg
